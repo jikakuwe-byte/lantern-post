@@ -12,6 +12,8 @@ import { makeFronts, frontAt, stepFronts, gustAt } from './weather.js';
 import { newCareer, planeStats, settleSortie, applySettle, refitOffers } from './career.js';
 import { drawWorld } from './render.js';
 import { drawHud, drawTitle, drawBriefing, drawSettle, drawLogbook } from './hud.js';
+import { newCoach, stepCoach } from './coach.js';
+import { bankFeats } from './feats.js';
 import { applyShot } from './shots.js';
 
 const canvas = document.getElementById('game');
@@ -30,7 +32,7 @@ function newState() {
     water: 0, sacks: 0, dropPressed: false, banner: null, bannerUntil: 0,
     bannerColor: null, frontMinutes: 0, startFuel: 0, settled: null,
     offers: [], result: null, endTimer: 0, paused: false, shotMode: null,
-    warnCooldown: 0,
+    warnCooldown: 0, coach: newCoach(), lastCoachPrompt: null,
   };
 }
 
@@ -73,13 +75,16 @@ function finishSortie() {
   };
   state.settled = settleSortie(state.career, state.sortie, state.result);
   applySettle(state.career, state.sortie, state.settled, state.result);
+  state.freshFeats = bankFeats(state.career);
   state.offers = refitOffers(state.career, state.seed);
   state.screen = 'settle';
   if (plane.landed) audio.landed(plane.landed.grade);
   else audio.crash();
-  statusEl.textContent = plane.landed
+  const featNote = state.freshFeats && state.freshFeats.length > 0
+    ? ` Feat earned: ${state.freshFeats.map((f) => f.name).join(', ')}.` : '';
+  statusEl.textContent = (plane.landed
     ? `${plane.landed.grade} landing. Net ${state.settled.net}.`
-    : 'The mail swims tonight.';
+    : 'The mail swims tonight.') + featNote;
 }
 
 function stepFlight(frame, dt) {
@@ -87,6 +92,12 @@ function stepFlight(frame, dt) {
   state.dropPressed = Boolean(frame.pressed & PRESS.drop);
   if (frame.pressed & PRESS.camera) {
     state.camera = state.camera === 'chase' ? 'cockpit' : 'chase';
+  }
+  const prompt = stepCoach(state.coach, state, frame,
+    { camera: Boolean(frame.pressed & PRESS.camera) });
+  if (prompt && prompt !== state.lastCoachPrompt) {
+    state.lastCoachPrompt = prompt;
+    statusEl.textContent = prompt;
   }
   stepFronts(state.fronts, dt);
   const inside = frontAt(state.fronts, plane.z);
@@ -202,6 +213,13 @@ startSortie(state, 'push');
 Object.assign(state.plane, { x: -30, y: 205, z: 2600, speed: 49, bank: 0.22, heading: 47 });
 const shot = params.get('shot');
 if (shot) applyShot(state, shot, startSortie);
+
+// A hidden tab should not fly the plane into the sea: pause on hide.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && state.screen === 'flight' && !state.shotMode) {
+    state.paused = true;
+  }
+});
 
 let last = performance.now();
 let accumulator = 0;

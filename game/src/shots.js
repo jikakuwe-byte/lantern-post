@@ -74,20 +74,20 @@ export function applyShot(state, name, startSortie) {
   } else if (name === 'logbook') {
     state.career.sortieIndex = 8;
     state.career.cash = 3186;
-    state.career.reputation = 4.8;
+    state.career.reputation = 4.4;
     state.career.score = 2847;
     state.career.airframeId = 'albatross';
     state.career.refitsOwned = ['tank', 'winglets', 'gear', 'flaps', 'lanterns', 'rack', 'engine', 'compass'];
     state.career.log = [
-      { sortie: 'First Lanterns', done: 5, total: 5, grade: 'Butter', net: 238 },
-      { sortie: 'Mail for the Lighthouse', done: 3, total: 3, grade: 'Smooth', net: 264 },
-      { sortie: 'The Photographer', done: 4, total: 4, grade: 'Butter', net: 331 },
-      { sortie: 'Water for the Fire Line', done: 2, total: 3, grade: 'Firm', net: 196 },
-      { sortie: 'Medicine Run', done: 7, total: 7, grade: 'Butter', net: 512 },
-      { sortie: 'The Squall Ledger', done: 6, total: 6, grade: 'Smooth', net: 548 },
-      { sortie: 'Night Ferry Post', done: 5, total: 5, grade: 'Butter', net: 571 },
-      { sortie: 'The Long Dark', done: 5, total: 6, grade: 'Smooth', net: 489 },
-      { sortie: 'Everyone Home', done: 8, total: 8, grade: 'Butter', net: 804 },
+      { sortie: 'First Lanterns', done: 5, total: 5, grade: 'Butter', net: 238, choice: 'push', frontMinutes: 0, time: 141, par: 150 },
+      { sortie: 'Mail for the Lighthouse', done: 3, total: 3, grade: 'Smooth', net: 264, choice: 'push', frontMinutes: 0, time: 149, par: 160 },
+      { sortie: 'The Photographer', done: 4, total: 4, grade: 'Butter', net: 331, choice: 'push', frontMinutes: 0.8, time: 164, par: 170 },
+      { sortie: 'Water for the Fire Line', done: 2, total: 3, grade: 'Firm', net: 196, choice: 'wait', frontMinutes: 0, time: 188, par: 175 },
+      { sortie: 'Medicine Run', done: 7, total: 7, grade: 'Butter', net: 512, choice: 'push', frontMinutes: 0.7, time: 176, par: 185 },
+      { sortie: 'The Squall Ledger', done: 6, total: 6, grade: 'Smooth', net: 548, choice: 'push', frontMinutes: 1.6, time: 201, par: 195 },
+      { sortie: 'Night Ferry Post', done: 5, total: 5, grade: 'Butter', net: 571, choice: 'push', frontMinutes: 1.1, time: 193, par: 200 },
+      { sortie: 'The Long Dark', done: 5, total: 6, grade: 'Smooth', net: 489, choice: 'push', frontMinutes: 1.4, time: 222, par: 215 },
+      { sortie: 'Everyone Home', done: 8, total: 8, grade: 'Butter', net: 804, choice: 'push', frontMinutes: 2.2, time: 224, par: 230 },
     ];
     startSortie(state, 'push');
     // A recorder trace with a storm dip in the middle.

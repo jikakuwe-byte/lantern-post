@@ -72,6 +72,10 @@ export function applySettle(career, sortie, settled, result) {
     sortie: sortie.name, to: sortie.to, net: settled.net,
     grade: result.landed ? result.landed.grade : 'lost',
     done: result.done, total: result.total - 1,
+    // The feat ledger reads these: how the weather was answered,
+    // how long the front held her, and whether par was beaten.
+    choice: result.choice, frontMinutes: result.frontMinutes || 0,
+    time: result.time, par: sortie.par,
   });
   // A richer career earns the faster airframes.
   for (const a of AIRFRAMES) {

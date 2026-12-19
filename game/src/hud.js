@@ -7,6 +7,7 @@ import { roundRect, headingRibbon, gaugeStrip, dashGauges } from './cockpit.js';
 import { sortieLabel, objectivesDone } from './missions.js';
 import { frontEtaMinutes } from './weather.js';
 import { airframe, careerGrade } from './career.js';
+import { FEATS, earnedFeats, lifetimeFeatCount } from './feats.js';
 import { drawPlaneChase } from './render.js';
 
 function panel(ctx, x, y, w, h) {
@@ -29,8 +30,24 @@ export function drawHud(ctx, state) {
   drawChecklist(ctx, state);
   drawPhasePanel(ctx, state);
   drawBanner(ctx, state);
+  drawCoachPrompt(ctx, state);
   if (state.camera === 'chase') gaugeStrip(ctx, state);
   else dashGauges(ctx, state);
+}
+
+// The coach's one line, low and centred where a new pilot looks,
+// clear of the gauge strip. Only sortie one and first warnings.
+function drawCoachPrompt(ctx, state) {
+  const prompt = state.coach && state.coach.prompt;
+  if (!prompt) return;
+  ctx.save();
+  ctx.font = '700 21px system-ui, sans-serif';
+  const w = ctx.measureText(prompt).width + 44;
+  ctx.fillStyle = 'rgba(10,24,36,0.88)';
+  roundRect(ctx, VIEW.w / 2 - w / 2, 648, w, 42, 12); ctx.fill();
+  ctx.strokeStyle = PALETTE.teal; ctx.lineWidth = 2; ctx.stroke();
+  text(ctx, prompt, VIEW.w / 2, 676, 21, PALETTE.paper, 700, 'center');
+  ctx.restore();
 }
 
 function drawChecklist(ctx, state) {
@@ -70,8 +87,12 @@ function drawPhasePanel(ctx, state) {
   text(ctx, sortieLabel(sortie).toUpperCase(), 972, 128, 17, PALETTE.dim, 800);
   if (next) {
     const dist = Math.max(0, Math.round(next.z - plane.z));
+    // Bearing to the objective, so the compass ribbon has a target:
+    // route heading is 047°, lateral offset bends it either way.
+    const bearing = ((47 + Math.round(Math.atan2(next.x - plane.x,
+      Math.max(120, next.z - plane.z)) * 180 / Math.PI)) % 360 + 360) % 360;
     text(ctx, next.kind === 'land' ? `Strip at ${sortie.to}` : next.label, 972, 162, 25, PALETTE.paper, 800);
-    text(ctx, `${dist} m ahead`, 972, 192, 21, PALETTE.gold, 800);
+    text(ctx, `${dist} m ahead · BRG ${String(bearing).padStart(3, '0')}°`, 972, 192, 21, PALETTE.gold, 800);
   }
   const mins = Math.floor(plane.time / 60), secs = Math.floor(plane.time % 60);
   text(ctx, `TIME ${mins}:${String(secs).padStart(2, '0')}  ·  PAR ${Math.floor(sortie.par / 60)}:${String(sortie.par % 60).padStart(2, '0')}`,
@@ -101,6 +122,15 @@ function drawFrontMap(ctx, state, x, y, w, h) {
     ctx.fillStyle = 'rgba(255,107,94,0.55)';
     ctx.fillRect(Math.max(x + 4, fx), y + 5, Math.min(fw, x + w - fx - 4), h - 10);
     text(ctx, 'FRONT', Math.max(x + 8, fx + 4), y + 20, 13, '#ffd9d4', 800);
+  }
+  // Objective ticks on the route: green done, gold next, dim to come,
+  // red missed — the whole sortie's shape at a glance.
+  const nextObj = state.objectives.find((o) => !o.done && !o.missed);
+  for (const o of state.objectives) {
+    const ox = x + 14 + (o.z / sortie.length) * (w - 28);
+    ctx.fillStyle = o.done ? PALETTE.green : o.missed ? PALETTE.red
+      : o === nextObj ? PALETTE.gold : 'rgba(185,205,214,0.55)';
+    ctx.beginPath(); ctx.arc(ox, y + h - 9, o === nextObj ? 5 : 3.5, 0, Math.PI * 2); ctx.fill();
   }
   // The plane.
   const px = x + 14 + (plane.z / sortie.length) * (w - 28);
@@ -144,7 +174,7 @@ export function drawTitle(ctx, state) {
   text(ctx, 'LANTERN POST', VIEW.w / 2, 150, 92, PALETTE.paper, 900, 'center');
   text(ctx, 'Fly the night mail through the storm fronts — push now, or divert and pay.',
     VIEW.w / 2, 196, 26, PALETTE.gold, 700, 'center');
-  text(ctx, '9 sorties · 3 airframes · 18 refits · graded landings · one career logbook',
+  text(ctx, '9 sorties · 3 airframes · 18 refits · 20 feats · graded landings · one career logbook',
     VIEW.w / 2, 234, 22, PALETTE.dim, 700, 'center');
   // The route map: nine legs across the archipelago.
   panel(ctx, 240, 272, 800, 150);
@@ -226,6 +256,11 @@ export function drawSettle(ctx, state) {
   text(ctx, `${settled.net >= 0 ? '+' : '−'}${Math.abs(settled.net)}   ·   cash ${career.cash}   ·   reputation ${career.reputation.toFixed(1)}★`,
     980, y + 14, 24, settled.net >= 0 ? PALETTE.green : PALETTE.red, 900, 'right');
   y += 58;
+  if (state.freshFeats && state.freshFeats.length > 0) {
+    text(ctx, `FEAT EARNED — ${state.freshFeats.map((f) => f.name).join(' · ')}`,
+      VIEW.w / 2, y, 21, PALETTE.gold, 900, 'center');
+    y += 36;
+  }
   if (career.sortieIndex >= SORTIES.length - 1) {
     text(ctx, 'PRESS ENTER FOR THE LOGBOOK', VIEW.w / 2, y + 30, 28, PALETTE.gold, 900, 'center');
     return;
@@ -258,6 +293,7 @@ export function drawLogbook(ctx, state) {
   const frame = AIRFRAMES.find((a) => a.id === career.airframeId);
   text(ctx, `Flying the ${frame.name} · ${career.refitsOwned.length} refits fitted`,
     950, 442, 19, PALETTE.teal, 700, 'center');
+  drawFeatGrid(ctx, career, 790, 470);
   // Sortie table.
   let y = 228;
   for (const entry of career.log) {
@@ -267,11 +303,29 @@ export function drawLogbook(ctx, state) {
       entry.net >= 0 ? PALETTE.green : PALETTE.red, 800, 'right');
     y += 34;
   }
-  drawRecorderGraph(ctx, state, 210, 560, 860, 110);
+  drawRecorderGraph(ctx, state, 210, 560, 545, 110);
   text(ctx, 'FLIGHT RECORDER — ALTITUDE & SPEED, LAST SORTIE', 210, 548, 16, PALETTE.dim, 800);
   if (Math.floor(state.time * 1.6) % 2 === 0) {
     text(ctx, 'PRESS ENTER TO FLY THE CAREER AGAIN', VIEW.w / 2, 716, 26, PALETTE.gold, 900, 'center');
   }
+}
+
+// The feat ledger: twenty names, gold for earned, dim for still owed,
+// with the lifetime count beside this career's. Proof of depth that
+// stays readable when the logbook is shrunk into a contact sheet.
+function drawFeatGrid(ctx, career, x, y) {
+  const earned = new Set(earnedFeats(career).map((f) => f.id));
+  text(ctx, `${earned.size}/20 FEATS THIS CAREER · ${lifetimeFeatCount(career)}/20 LIFETIME`,
+    x, y, 16, PALETTE.gold, 800);
+  FEATS.forEach((feat, i) => {
+    const col = i % 2, row = Math.floor(i / 2);
+    const fx = x + col * 148, fy = y + 26 + row * 19;
+    const got = earned.has(feat.id);
+    ctx.fillStyle = got ? PALETTE.gold : 'rgba(185,205,214,0.35)';
+    ctx.beginPath(); ctx.arc(fx + 5, fy - 5, 4.5, 0, Math.PI * 2); ctx.fill();
+    text(ctx, feat.name, fx + 16, fy, 14.5,
+      got ? PALETTE.paper : 'rgba(185,205,214,0.55)', got ? 800 : 600);
+  });
 }
 
 function drawRecorderGraph(ctx, state, x, y, w, h) {
