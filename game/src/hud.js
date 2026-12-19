@@ -9,6 +9,7 @@ import { frontEtaMinutes } from './weather.js';
 import { airframe, careerGrade } from './career.js';
 import { FEATS, earnedFeats, lifetimeFeatCount } from './feats.js';
 import { drawPlaneChase } from './render.js';
+import { drawPopups } from './juice.js';
 
 function panel(ctx, x, y, w, h) {
   ctx.fillStyle = PALETTE.panel;
@@ -30,6 +31,7 @@ export function drawHud(ctx, state) {
   drawChecklist(ctx, state);
   drawPhasePanel(ctx, state);
   drawBanner(ctx, state);
+  drawPopups(ctx, state);
   drawCoachPrompt(ctx, state);
   if (state.camera === 'chase') gaugeStrip(ctx, state);
   else dashGauges(ctx, state);

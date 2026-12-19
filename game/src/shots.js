@@ -1,7 +1,46 @@
 // Deterministic screenshot scenes. Each one puts the real game into a
 // mid-action state — banking toward a lit gate with the front ahead,
 // short final in the cockpit, the settle-and-refit sheet, the logbook —
-// and lets the normal renderer draw it. Nothing is composited.
+// and lets the normal renderer draw it. Nothing is composited. The
+// feedback layer is staged the same way: a spark burst still hanging
+// on the gate just flown, contrail puffs behind the wingtips and a
+// score popup caught mid-rise, placed by index maths rather than
+// chance so the scene is the same every render.
+
+function plantParticles(state, kind, cx, cy, cz, count, spread) {
+  let placed = 0;
+  for (const p of state.juice.particles) {
+    if (placed >= count) break;
+    if (p.life > 0) continue;
+    const i = placed;
+    const angle = i * 2.399963; // golden angle: even, repeatable scatter
+    const radius = spread * (0.25 + 0.75 * ((i * 37) % 10) / 10);
+    p.kind = kind;
+    p.x = cx + Math.cos(angle) * radius;
+    p.y = cy + Math.sin(angle) * radius * 0.72;
+    p.z = cz + ((i * 53) % 17 - 8) * 6;
+    p.vx = Math.cos(angle) * 20;
+    p.vy = Math.sin(angle) * 14;
+    p.vz = 0;
+    p.maxLife = 1.4;
+    p.life = 0.55 + ((i * 29) % 10) / 14;
+    p.seed = ((i * 41) % 10) / 10;
+    placed++;
+  }
+}
+
+function plantContrail(state) {
+  const plane = state.plane;
+  for (let i = 0; i < 16; i++) {
+    const side = i % 2 === 0 ? 46 : -46;
+    plantParticles(state, 'contrail',
+      plane.x + side, plane.y - 2 - i * 0.7, plane.z - 60 - i * 42, 1, 4);
+  }
+}
+
+function plantPopup(state, text, color, age) {
+  state.juice.popups.push({ text, color, age });
+}
 
 export function applyShot(state, name, startSortie) {
   state.shotMode = name;
@@ -13,13 +52,19 @@ export function applyShot(state, name, startSortie) {
     const gate = state.objectives[2];
     state.objectives[0].done = true;
     state.objectives[1].done = true;
-    state.combo = 3;
+    state.combo = 2;
     Object.assign(state.plane, {
       x: gate.x - 24, y: gate.y + 10, z: gate.z - 500, speed: 55,
       bank: 0.3, pitch: 0.14, throttle: 0.84, heading: 47, time: 96,
       fuel: state.stats.fuelCap * 0.66,
     });
     state.fronts[0].z = state.plane.z + 2350;
+    // Gate two's sparkle still in the air behind her, the score for
+    // it mid-rise, contrail streaming: feedback caught mid-event.
+    const flown = state.objectives[1];
+    plantParticles(state, 'spark', flown.x, flown.y, state.plane.z + 90, 38, 54);
+    plantContrail(state);
+    plantPopup(state, '+49  GATE 2/6 · COMBO ×2', '#ffd98a', 0.42);
     state.banner = 'FRONT AHEAD — PUSH OR DIVERT?';
     state.bannerUntil = Infinity;
     state.camera = 'chase';
@@ -37,6 +82,8 @@ export function applyShot(state, name, startSortie) {
       fuel: state.stats.fuelCap * 0.31,
     });
     state.fronts.forEach((f) => { f.z = state.plane.z - 4000; });
+    plantContrail(state);
+    plantPopup(state, '8/8 OBJECTIVES · COMBO ×8', '#7ee08a', 0.5);
     state.banner = 'SHORT FINAL — COMMIT OR GO AROUND?';
     state.bannerUntil = Infinity;
     state.camera = 'cockpit';

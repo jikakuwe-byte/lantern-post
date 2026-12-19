@@ -14,6 +14,7 @@ import { drawWorld } from './render.js';
 import { drawHud, drawTitle, drawBriefing, drawSettle, drawLogbook } from './hud.js';
 import { newCoach, stepCoach } from './coach.js';
 import { bankFeats } from './feats.js';
+import { newJuice, burst, popup, shake, stepJuice } from './juice.js';
 import { applyShot } from './shots.js';
 
 const canvas = document.getElementById('game');
@@ -33,6 +34,7 @@ function newState() {
     bannerColor: null, frontMinutes: 0, startFuel: 0, settled: null,
     offers: [], result: null, endTimer: 0, paused: false, shotMode: null,
     warnCooldown: 0, coach: newCoach(), lastCoachPrompt: null,
+    juice: newJuice(),
   };
 }
 
@@ -111,20 +113,48 @@ function stepFlight(frame, dt) {
   }, dt);
   stormWear(plane, plane.inFront, dt, state.stats.toughness);
 
+  const target = state.objectives.find((o) => !o.done && !o.missed);
   const missionEvent = stepMissions(state, dt);
-  if (missionEvent === 'ring') { audio.ring(); showBanner(`GATE CLEAN — COMBO ×${state.combo}`); }
-  else if (missionEvent === 'photo') { audio.photo(); showBanner('PHOTOGRAPHED — THE PAPER WILL LOVE IT'); }
-  else if (missionEvent === 'drop') { audio.drop(); state.sacks--; showBanner('SACK AWAY — RIGHT ON THE CIRCLE'); }
-  else if (missionEvent === 'drop-wide') { audio.missed(); showBanner('WIDE — THE SACK IS IN THE LONG GRASS', 2.6, '#ffb03c'); }
-  else if (missionEvent === 'scoop') { audio.ring(); showBanner('TANK FULL — NOW THE FIRE LINE'); }
-  else if (missionEvent === 'douse') { audio.drop(); showBanner('DOUSED — STEAM AND APPLAUSE'); }
-  else if (missionEvent === 'missed') { audio.missed(); showBanner('MISSED — THE LEDGER NOTICES', 2.6, '#ffb03c'); }
+  const pay = 34 + state.stats.objectiveBonus;
+  const doneCount = objectivesDone(state.objectives.filter((o) => o.kind !== 'land'));
+  const workCount = state.objectives.length - 1;
+  if (missionEvent === 'ring') {
+    audio.ring(); showBanner(`GATE CLEAN — COMBO ×${state.combo}`);
+    if (target) burst(state, 'spark', target.x, target.y, target.z, 42, 34);
+    popup(state, `+${pay}  GATE ${doneCount}/${workCount} · COMBO ×${state.combo}`);
+  } else if (missionEvent === 'photo') {
+    audio.photo(); showBanner('PHOTOGRAPHED — THE PAPER WILL LOVE IT');
+    if (target) burst(state, 'spark', target.x, target.y + 60, target.z, 26, 22);
+    popup(state, `+${pay}  PHOTOGRAPHED · COMBO ×${state.combo}`, '#bfe8ff');
+  } else if (missionEvent === 'drop') {
+    audio.drop(); state.sacks--; showBanner('SACK AWAY — RIGHT ON THE CIRCLE');
+    if (target) burst(state, 'dust', target.x, 4, target.z, 30, 20);
+    popup(state, `+${pay}  SACK DELIVERED · COMBO ×${state.combo}`);
+  } else if (missionEvent === 'drop-wide') {
+    audio.missed(); showBanner('WIDE — THE SACK IS IN THE LONG GRASS', 2.6, '#ffb03c');
+    popup(state, 'WIDE — NO PAY FOR THAT ONE', '#ffb03c');
+  } else if (missionEvent === 'scoop') {
+    audio.ring(); showBanner('TANK FULL — NOW THE FIRE LINE');
+    burst(state, 'steam', plane.x, 6, plane.z, 24, 18);
+    popup(state, 'TANK FULL — 100%', '#7fd4ff');
+  } else if (missionEvent === 'douse') {
+    audio.drop(); showBanner('DOUSED — STEAM AND APPLAUSE');
+    if (target) burst(state, 'steam', target.x, 14, target.z, 48, 26);
+    popup(state, `+${pay}  FIRE OUT · COMBO ×${state.combo}`, '#bfe8ff');
+  } else if (missionEvent === 'missed') {
+    audio.missed(); showBanner('MISSED — THE LEDGER NOTICES', 2.6, '#ffb03c');
+    popup(state, 'MISSED — COMBO LOST', '#ff8a7a');
+  }
 
   if (plane.stallWarn && state.time > state.warnCooldown) {
     audio.warn();
     state.warnCooldown = state.time + 1.1;
   }
-  if (event === 'scrape') { audio.scrape(); showBanner('SCRAPE — CANVAS PAYS FOR THAT', 2.6, '#ff6b5e'); }
+  if (event === 'scrape') {
+    audio.scrape(); showBanner('SCRAPE — CANVAS PAYS FOR THAT', 2.6, '#ff6b5e');
+    burst(state, 'smoke', plane.x, plane.y, plane.z, 18, 16);
+    shake(state, 0.55);
+  }
 
   const stripAhead = state.sortie.length - 1500 - plane.z;
   if (stripAhead > 0 && stripAhead < 900 && !state.stripAnnounced) {
@@ -134,7 +164,15 @@ function stepFlight(frame, dt) {
 
   if ((plane.landed || plane.crashed) && state.endTimer === 0) {
     state.endTimer = 1.6;
-    if (plane.landed) showBanner(`${plane.landed.grade.toUpperCase()} LANDING`, 3.2, '#7ee08a');
+    if (plane.landed) {
+      showBanner(`${plane.landed.grade.toUpperCase()} LANDING`, 3.2, '#7ee08a');
+      burst(state, 'dust', plane.x, 3, plane.z, 36, 22);
+      popup(state, `${plane.landed.grade.toUpperCase()} LANDING`, '#7ee08a');
+      if (plane.landed.grade === 'Hard') shake(state, 0.7);
+    } else {
+      burst(state, 'smoke', plane.x, plane.y, plane.z, 60, 30);
+      shake(state, 1);
+    }
   }
   if (state.endTimer > 0) {
     state.endTimer -= dt;
@@ -248,6 +286,7 @@ function frame(now) {
     } else {
       audio.update(state.plane, false);
     }
+    stepJuice(state, elapsed);
   }
   draw();
   if (state.shotMode && !window.__shotReady) window.__shotReady = true;

@@ -6,6 +6,7 @@ import { VIEW, PALETTE } from './config.js';
 import { hash2, clamp } from './random.js';
 import { landHalfWidth, groundHeight, segmentScenery, FIELD_COLORS } from './world.js';
 import { frontAt } from './weather.js';
+import { drawParticles } from './juice.js';
 
 const FOCAL = 950;
 
@@ -33,15 +34,27 @@ function poly(ctx, points, fill) {
 }
 
 export function drawWorld(ctx, state) {
+  // A scrape or a heavy arrival nudges the world, never the HUD:
+  // the instruments stay put so they can still be read.
+  const shakeAmt = state.juice ? state.juice.shake : 0;
+  ctx.save();
+  if (shakeAmt > 0.01) {
+    const t = state.time * 61;
+    ctx.translate(Math.sin(t * 1.7) * 7 * shakeAmt, Math.cos(t * 2.3) * 5 * shakeAmt);
+  }
   drawSky(ctx, state);
   drawSea(ctx, state);
   drawLand(ctx, state);
   drawRunway(ctx, state);
-  drawObjectives(ctx, state);
+  // The storm wall first, then the objectives over it: a gate the
+  // pilot must thread stays lit and labelled even against the front.
   drawStormWall(ctx, state);
+  drawObjectives(ctx, state);
+  drawParticles(ctx, state, project);
   if (state.camera === 'chase') drawPlaneChase(ctx, state);
   else drawCockpitFrame(ctx, state);
   drawWeatherOverlay(ctx, state);
+  ctx.restore();
 }
 
 function drawSky(ctx, state) {
@@ -273,10 +286,15 @@ function drawObjectives(ctx, state) {
         ctx.fill();
       }
       if (isNext && p.scale > 0.2) {
-        ctx.fillStyle = PALETTE.paper;
-        ctx.font = `700 ${Math.max(17, 30 * p.scale)}px system-ui, sans-serif`;
+        // Outlined, so the range reads against sky and storm alike.
+        ctx.font = `800 ${Math.max(23, 36 * p.scale)}px system-ui, sans-serif`;
         ctx.textAlign = 'center';
-        ctx.fillText(`${Math.max(0, Math.round(dz))} m`, p.x, p.y - ry - 14);
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = 'rgba(8,20,30,0.9)';
+        const label = `GATE ${o.label.replace('gate ', '')} · ${Math.max(0, Math.round(dz))} m`;
+        ctx.strokeText(label, p.x, p.y - ry - 16);
+        ctx.fillStyle = PALETTE.paper;
+        ctx.fillText(label, p.x, p.y - ry - 16);
       }
       ctx.restore();
     } else {
@@ -299,10 +317,14 @@ function drawObjectives(ctx, state) {
         beam.addColorStop(1, 'rgba(255,210,120,0.4)');
         ctx.fillStyle = beam;
         ctx.fillRect(p.x - 7 * p.scale, p.y - 320 * p.scale, 14 * p.scale, 320 * p.scale);
-        ctx.fillStyle = PALETTE.paper;
-        ctx.font = `700 ${Math.max(16, 27 * p.scale)}px system-ui, sans-serif`;
+        ctx.font = `800 ${Math.max(18, 29 * p.scale)}px system-ui, sans-serif`;
         ctx.textAlign = 'center';
-        ctx.fillText(`${o.label} · ${Math.max(0, Math.round(dz))} m`, p.x, p.y - 46 * p.scale - 12);
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = 'rgba(8,20,30,0.9)';
+        const label = `${o.label} · ${Math.max(0, Math.round(dz))} m`;
+        ctx.strokeText(label, p.x, p.y - 46 * p.scale - 12);
+        ctx.fillStyle = PALETTE.paper;
+        ctx.fillText(label, p.x, p.y - 46 * p.scale - 12);
       }
       ctx.restore();
     }
