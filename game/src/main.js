@@ -15,6 +15,9 @@ import { drawHud, drawTitle, drawBriefing, drawSettle, drawLogbook } from './hud
 import { newCoach, stepCoach } from './coach.js';
 import { bankFeats } from './feats.js';
 import { newJuice, burst, popup, shake, stepJuice } from './juice.js';
+import {
+  loadSettings, saveSettings, toggleSetting, applySettings, drawPausePanel,
+} from './settings.js';
 import { applyShot } from './shots.js';
 
 const canvas = document.getElementById('game');
@@ -34,7 +37,7 @@ function newState() {
     bannerColor: null, frontMinutes: 0, startFuel: 0, settled: null,
     offers: [], result: null, endTimer: 0, paused: false, shotMode: null,
     warnCooldown: 0, coach: newCoach(), lastCoachPrompt: null,
-    juice: newJuice(),
+    juice: newJuice(), settings: loadSettings(false),
   };
 }
 
@@ -91,6 +94,7 @@ function finishSortie() {
 
 function stepFlight(frame, dt) {
   const plane = state.plane;
+  if (state.settings.invertPitch) frame = { ...frame, pitch: -frame.pitch };
   state.dropPressed = Boolean(frame.pressed & PRESS.drop);
   if (frame.pressed & PRESS.camera) {
     state.camera = state.camera === 'chase' ? 'cockpit' : 'chase';
@@ -106,7 +110,8 @@ function stepFlight(frame, dt) {
   plane.inFront = inside ? inside.depth * inside.front.strength : 0;
   if (plane.inFront > 0.25) state.frontMinutes += dt / 60;
   plane.gust = gustAt(state.time, plane.inFront, 0);
-  const wind = state.sortie.wind + plane.gust * 0.4;
+  const assistFactor = state.settings.assist ? 0.5 : 1;
+  const wind = (state.sortie.wind + plane.gust * 0.4) * assistFactor;
 
   const event = stepPlane(plane, frame, {
     wind, length: state.sortie.length, stats: state.stats,
@@ -184,7 +189,23 @@ function stepFlight(frame, dt) {
 
 function handleScreenInput(frame) {
   const pressed = frame.pressed;
-  if (pressed & PRESS.mute) audio.toggleMute();
+  if (pressed & PRESS.mute) {
+    state.settings.muted = audio.toggleMute();
+    saveSettings(state.settings);
+  }
+  if (state.paused && state.screen === 'flight') {
+    const picks = [PRESS.one, PRESS.two, PRESS.three, PRESS.four, PRESS.five];
+    picks.forEach((bit, index) => {
+      if (pressed & bit) {
+        const row = toggleSetting(state, index);
+        if (row) {
+          applySettings(state, audio);
+          statusEl.textContent = `${row.name}: ${state.settings[row.key] ? 'on' : 'off'}.`;
+        }
+      }
+    });
+    return;
+  }
   if (state.screen === 'title') {
     if (pressed & (PRESS.confirm | PRESS.one)) {
       state.screen = 'briefing';
@@ -235,14 +256,7 @@ function draw() {
   else if (state.screen === 'briefing') drawBriefing(ctx, state);
   else if (state.screen === 'settle') drawSettle(ctx, state);
   else if (state.screen === 'logbook') drawLogbook(ctx, state);
-  if (state.paused && state.screen === 'flight') {
-    ctx.fillStyle = 'rgba(8,18,26,0.55)';
-    ctx.fillRect(0, 0, VIEW.w, VIEW.h);
-    ctx.fillStyle = '#f4e9d4';
-    ctx.font = '900 54px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('PAUSED — P TO FLY ON', VIEW.w / 2, 420);
-  }
+  if (state.paused && state.screen === 'flight') drawPausePanel(ctx, state);
 }
 
 // Boot: a backdrop sortie so the title sits over the archipelago,
@@ -250,7 +264,12 @@ function draw() {
 startSortie(state, 'push');
 Object.assign(state.plane, { x: -30, y: 205, z: 2600, speed: 49, bank: 0.22, heading: 47 });
 const shot = params.get('shot');
-if (shot) applyShot(state, shot, startSortie);
+if (shot) {
+  applyShot(state, shot, startSortie);
+  // Screenshots must not inherit a pilot's saved toggles.
+  state.settings = loadSettings(true);
+}
+applySettings(state, audio);
 
 // A hidden tab should not fly the plane into the sea: pause on hide.
 document.addEventListener('visibilitychange', () => {
@@ -269,7 +288,7 @@ function frame(now) {
   last = now;
   state.time += elapsed;
   const polled = input.poll();
-  if (polled.pressed & PRESS.pause && state.screen === 'flight') {
+  if ((polled.pressed & (PRESS.pause | PRESS.help)) && state.screen === 'flight') {
     state.paused = !state.paused;
   }
   if (!state.shotMode) {

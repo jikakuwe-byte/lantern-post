@@ -285,7 +285,7 @@ function drawObjectives(ctx, state) {
         ctx.arc(p.x + Math.cos(a) * rx, p.y + Math.sin(a) * ry, Math.max(2, 6 * p.scale), 0, Math.PI * 2);
         ctx.fill();
       }
-      if (isNext && p.scale > 0.2) {
+      if (isNext && p.scale > 0.2 && state.settings.gateLabels) {
         // Outlined, so the range reads against sky and storm alike.
         ctx.font = `800 ${Math.max(23, 36 * p.scale)}px system-ui, sans-serif`;
         ctx.textAlign = 'center';
@@ -310,7 +310,7 @@ function drawObjectives(ctx, state) {
       ctx.beginPath(); ctx.ellipse(p.x, p.y, rx * 0.55, ry * 0.55, 0, 0, Math.PI * 2); ctx.stroke();
       if (o.kind === 'douse') drawFire(ctx, p, state.time);
       if (o.kind === 'photo') drawLandmark(ctx, p);
-      if (isNext && p.scale > 0.18) {
+      if (isNext && p.scale > 0.18 && state.settings.gateLabels) {
         // Beacon column so the target reads from far off.
         const beam = ctx.createLinearGradient(0, p.y - 320 * p.scale, 0, p.y);
         beam.addColorStop(0, 'rgba(255,210,120,0)');

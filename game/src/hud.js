@@ -117,13 +117,20 @@ function drawFrontMap(ctx, state, x, y, w, h) {
   ctx.fillStyle = PALETTE.paper;
   ctx.fillRect(x + 10, y + h / 2 - 7, 8, 14);
   ctx.fillRect(x + w - 18, y + h / 2 - 7, 8, 14);
-  // Fronts as storm bands on the route.
+  // Fronts as storm bands on the route. Only one FRONT label:
+  // two bands can sit close enough that their labels collide.
+  let labelled = false;
   for (const f of fronts) {
     const fx = x + 14 + ((f.z - f.width) / sortie.length) * (w - 28);
     const fw = (f.width * 2 / sortie.length) * (w - 28);
     ctx.fillStyle = 'rgba(255,107,94,0.55)';
     ctx.fillRect(Math.max(x + 4, fx), y + 5, Math.min(fw, x + w - fx - 4), h - 10);
-    text(ctx, 'FRONT', Math.max(x + 8, fx + 4), y + 20, 13, '#ffd9d4', 800);
+    if (!labelled) {
+      // Keep the whole word inside the map, even when the band
+      // runs off the right-hand edge of the route.
+      text(ctx, 'FRONT', Math.min(Math.max(x + 8, fx + 4), x + w - 78), y + 20, 13, '#ffd9d4', 800);
+      labelled = true;
+    }
   }
   // Objective ticks on the route: green done, gold next, dim to come,
   // red missed — the whole sortie's shape at a glance.
@@ -199,7 +206,7 @@ export function drawTitle(ctx, state) {
   panel(ctx, 340, 452, 600, 168);
   text(ctx, '↑ ↓  pitch (up climbs)      ← →  bank and turn', VIEW.w / 2, 496, 23, PALETTE.paper, 700, 'center');
   text(ctx, 'E / Q  throttle      SPACE  drop mail      C  camera', VIEW.w / 2, 534, 23, PALETTE.paper, 700, 'center');
-  text(ctx, 'Hold the mouse to fly with a stick · wheel is throttle · P pauses · M mutes',
+  text(ctx, 'Hold the mouse to fly with a stick · wheel is throttle · P/H pause + settings · M mutes',
     VIEW.w / 2, 572, 19, PALETTE.dim, 600, 'center');
   const frame = airframe(career);
   text(ctx, `Your plane: the ${frame.name} — ${frame.blurb}`, VIEW.w / 2, 604, 19, PALETTE.teal, 700, 'center');

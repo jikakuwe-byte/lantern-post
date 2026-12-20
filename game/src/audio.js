@@ -45,6 +45,8 @@ export function makeAudio() {
   return {
     start,
     toggleMute() { muted = !muted; return muted; },
+    setMuted(value) { muted = Boolean(value); return muted; },
+    isMuted() { return muted; },
     update(plane, flying) {
       if (!ctx) return;
       const target = muted || !flying ? 0 : 0.035 + plane.throttle * 0.05;
