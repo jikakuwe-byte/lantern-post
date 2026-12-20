@@ -4,7 +4,7 @@
 
 export const PRESS = {
   drop: 1, camera: 2, pause: 4, confirm: 8, one: 16, two: 32,
-  three: 64, mute: 128, four: 256, five: 512, help: 1024,
+  three: 64, mute: 128, four: 256, five: 512, help: 1024, erase: 2048,
 };
 
 export function makeInput(canvas) {
@@ -16,7 +16,7 @@ export function makeInput(canvas) {
     Escape: PRESS.pause, KeyH: PRESS.help,
     Enter: PRESS.confirm, Digit1: PRESS.one, Digit2: PRESS.two,
     Digit3: PRESS.three, Digit4: PRESS.four, Digit5: PRESS.five,
-    KeyM: PRESS.mute,
+    KeyM: PRESS.mute, KeyX: PRESS.erase,
   };
   addEventListener('keydown', (e) => {
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();

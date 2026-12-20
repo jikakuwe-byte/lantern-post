@@ -19,6 +19,8 @@ import {
   loadSettings, saveSettings, toggleSetting, applySettings, drawPausePanel,
 } from './settings.js';
 import { applyShot } from './shots.js';
+import { loadCareer, saveCareer, eraseCareer } from './save.js';
+import { selfTest } from './selftest.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -37,7 +39,7 @@ function newState() {
     bannerColor: null, frontMinutes: 0, startFuel: 0, settled: null,
     offers: [], result: null, endTimer: 0, paused: false, shotMode: null,
     warnCooldown: 0, coach: newCoach(), lastCoachPrompt: null,
-    juice: newJuice(), settings: loadSettings(false),
+    juice: newJuice(), settings: loadSettings(false), savedCareer: null,
   };
 }
 
@@ -80,6 +82,9 @@ function finishSortie() {
   };
   state.settled = settleSortie(state.career, state.sortie, state.result);
   applySettle(state.career, state.sortie, state.settled, state.result);
+  if (state.career.sortieIndex >= SORTIES.length - 1) state.career.finished = true;
+  saveCareer(state.career, state.shotMode);
+  state.savedCareer = state.career;
   state.freshFeats = bankFeats(state.career);
   state.offers = refitOffers(state.career, state.seed);
   state.screen = 'settle';
@@ -207,7 +212,14 @@ function handleScreenInput(frame) {
     return;
   }
   if (state.screen === 'title') {
-    if (pressed & (PRESS.confirm | PRESS.one)) {
+    if ((pressed & PRESS.erase) && state.savedCareer) {
+      eraseCareer(state.shotMode);
+      state.career = newCareer();
+      state.savedCareer = null;
+      state.sortie = SORTIES[0];
+      startSortie(state, 'push');
+      statusEl.textContent = 'Save erased. A fresh career waits.';
+    } else if (pressed & (PRESS.confirm | PRESS.one)) {
       state.screen = 'briefing';
       audio.start();
     }
@@ -235,6 +247,8 @@ function handleScreenInput(frame) {
         state.career.refitsOwned.push(state.offers[pick].id);
         state.career.sortieIndex++;
         state.sortie = SORTIES[state.career.sortieIndex];
+        saveCareer(state.career, state.shotMode);
+        state.savedCareer = state.career;
         state.screen = 'briefing';
       }
     }
@@ -259,8 +273,24 @@ function draw() {
   if (state.paused && state.screen === 'flight') drawPausePanel(ctx, state);
 }
 
-// Boot: a backdrop sortie so the title sits over the archipelago,
-// then the requested screenshot scene if one was asked for.
+// Boot: resume the saved career when there is one (never in shot
+// mode, so screenshots cannot inherit a pilot's ledger), then a
+// backdrop sortie so the title sits over the archipelago.
+const shotParam = params.get('shot');
+if (!shotParam) {
+  const resumed = loadCareer(false);
+  if (resumed) {
+    state.career = resumed;
+    state.savedCareer = resumed;
+    state.sortie = SORTIES[resumed.sortieIndex];
+  }
+}
+if (params.get('test')) {
+  const verdict = selfTest();
+  window.__lanternTest = verdict;
+  document.title = `LANTERN POST TEST ${verdict.pass ? 'PASS' : 'FAIL'} `
+    + `${verdict.passed}/${verdict.total} gates ${verdict.gates} ${verdict.grade}`;
+}
 startSortie(state, 'push');
 Object.assign(state.plane, { x: -30, y: 205, z: 2600, speed: 49, bank: 0.22, heading: 47 });
 const shot = params.get('shot');

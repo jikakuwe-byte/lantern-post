@@ -10,6 +10,7 @@ import { airframe, careerGrade } from './career.js';
 import { FEATS, earnedFeats, lifetimeFeatCount } from './feats.js';
 import { drawPlaneChase } from './render.js';
 import { drawPopups } from './juice.js';
+import { continueLine } from './save.js';
 
 function panel(ctx, x, y, w, h) {
   ctx.fillStyle = PALETTE.panel;
@@ -210,6 +211,10 @@ export function drawTitle(ctx, state) {
     VIEW.w / 2, 572, 19, PALETTE.dim, 600, 'center');
   const frame = airframe(career);
   text(ctx, `Your plane: the ${frame.name} — ${frame.blurb}`, VIEW.w / 2, 604, 19, PALETTE.teal, 700, 'center');
+  const resumed = continueLine(state.savedCareer);
+  if (resumed) {
+    text(ctx, resumed, VIEW.w / 2, 640, 21, PALETTE.green, 800, 'center');
+  }
   if (Math.floor(state.time * 1.6) % 2 === 0) {
     text(ctx, 'PRESS ENTER TO READ THE BRIEFING', VIEW.w / 2, 686, 30, PALETTE.gold, 900, 'center');
   }

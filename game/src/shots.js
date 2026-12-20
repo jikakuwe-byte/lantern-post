@@ -55,7 +55,7 @@ export function applyShot(state, name, startSortie) {
     state.combo = 2;
     Object.assign(state.plane, {
       x: gate.x - 24, y: gate.y + 10, z: gate.z - 500, speed: 55,
-      bank: 0.3, pitch: 0.14, throttle: 0.84, heading: 47, time: 96,
+      bank: 0.2, pitch: 0.14, throttle: 0.84, heading: 47, time: 96,
       fuel: state.stats.fuelCap * 0.66,
     });
     state.fronts[0].z = state.plane.z + 2350;
